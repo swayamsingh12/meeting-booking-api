@@ -1,100 +1,175 @@
-Meeting / Calendar Booking API
-A simple, production-ready REST API for managing users and meetings with time conflict detection. Built using Node.js, TypeScript, Express, and Sequelize ORM with MySQL support.
+# Meeting / Calendar Booking API
 
-Features:-
+A simple, production-ready REST API for managing users and meetings with time conflict detection. Built with Node.js, TypeScript, Express, and Sequelize ORM with MySQL.
 
-User management
-Meeting scheduling
-Automatic meeting time conflict detection
-Clean layered architecture
-DTO-based validation
-Centralized error handling
-Filter meetings by user and date range
-Health check endpoint
+## Features
 
+- User management (create, retrieve)
+- Meeting scheduling with full CRUD
+- Automatic meeting time conflict detection
+- Clean layered architecture (Routes → Controllers → Services → Models)
+- DTO-based input validation
+- Centralized error handling
+- Filter meetings by user and date range
+- Health check endpoint
 
-Tech Stack:-
+## Tech Stack
 
-Node.js
-TypeScript
-Express.js
-Sequelize ORM
-MySQL
+- **Runtime:** Node.js
+- **Language:** TypeScript
+- **Framework:** Express.js
+- **ORM:** Sequelize
+- **Database:** MySQL
 
-Project Structure:-
-src/
-├── modules/
-│   ├── user/       # User logic
-│   └── meeting/    # Meeting logic + conflict checks
-├── routes/         # API routes
-├── middlewares/    # Error handling
-├── config/         # DB & env config
-└── utils/          # Helpers
+## Project Structure
 
-Architecture Overview:-
+```
+project-root/
+│
+├── src/
+│   ├── config/
+│   │   ├── database.ts
+│   │   ├── env.ts
+│   │   ├── models.ts
+│   │   └── sequelize.config.js
+│   │
+│   ├── database/
+│   │   └── migrations/
+│   │       ├── 20240101000001-create-users.js
+│   │       ├── 20240101000002-create-meetings.js
+│   │       └── 20240101000003-create-meetings-composite-index.js
+│   │
+│   ├── middlewares/
+│   │   └── errorHandler.ts
+│   │
+│   ├── modules/
+│   │   ├── meeting/
+│   │   │   ├── dto/
+│   │   │   ├── index/
+│   │   │   ├── interface/
+│   │   │   ├── module/
+│   │   │   └── service/
+│   │   │
+│   │   └── user/
+│   │       ├── dto/
+│   │       ├── index/
+│   │       ├── interface/
+│   │       ├── module/
+│   │       └── service/
+│   │
+│   ├── routes/
+│   │   ├── meeting.routes.ts
+│   │   └── user.routes.ts
+│   │
+│   ├── utils/
+│   │   ├── asyncHandler.ts
+│   │   └── errors.ts
+│   │
+│   └── index.ts
+│
+├── .gitignore
+├── .sequelizerc
+├── README.md
+├── package.json
+├── package-lock.json
+└── tsconfig.json
+```
+
+## Architecture
+
+```
 Routes → Controllers → Services → Models → Database
+```
 
-Controllers handle requests & responses
-Services contain business logic (conflict detection)
-Models define database schema
-DTOs validate input data
+| Layer       | Responsibility                              |
+|-------------|---------------------------------------------|
+| Routes      | Map endpoints to controllers                |
+| Controllers | Handle HTTP requests & responses            |
+| Services    | Business logic (including conflict detection)|
+| Models      | Define database schema via Sequelize        |
+| DTOs        | Validate and shape incoming request data    |
 
-Database Design:-
-Tables
-users
-id, name, email (unique), timestamps
+## Database Design
 
-meetings
-id, userId (FK), title, description, startTime, endTime, timestamps
+**users**
 
-Key Index
-Composite index on:
-(userId, startTime, endTime)
-Used for fast conflict detection.
+| Column     | Type         | Constraint   |
+|------------|--------------|--------------|
+| id         | INT          | Primary Key  |
+| name       | VARCHAR      | Required     |
+| email      | VARCHAR      | Unique       |
+| createdAt  | TIMESTAMP    |              |
+| updatedAt  | TIMESTAMP    |              |
 
-Meeting Conflict Rule
-A user cannot have overlapping meetings.
-existing.startTime < new.endTime
-AND
-existing.endTime > new.startTime
-Back-to-back meetings are allowed
-Overlapping meetings are rejected
+**meetings**
 
-API Endpoints:-
-Users-
+| Column      | Type         | Constraint        |
+|-------------|--------------|-------------------|
+| id          | INT          | Primary Key       |
+| userId      | INT          | Foreign Key → users |
+| title       | VARCHAR      | Required          |
+| description | TEXT         |                   |
+| startTime   | DATETIME     | Required          |
+| endTime     | DATETIME     | Required          |
+| createdAt   | TIMESTAMP    |                   |
+| updatedAt   | TIMESTAMP    |                   |
 
-POST /users – Create user
+**Index:** Composite index on `(userId, startTime, endTime)` for fast conflict detection.
 
-GET /users/:id – Get user by ID
+### Meeting Conflict Rule
 
-Meetings-
+A user cannot have overlapping meetings. The check uses:
 
-POST /meetings – Create meeting (conflict check)
+```
+existing.startTime < new.endTime AND existing.endTime > new.startTime
+```
 
-GET /meetings – List meetings (filters supported)
+- Back-to-back meetings → **allowed**
+- Overlapping meetings → **rejected**
 
-GET /meetings/:id – Get meeting by ID
+## API Endpoints
 
-PUT /meetings/:id – Update meeting (conflict check)
+### Users
 
-DELETE /meetings/:id – Delete meeting
+| Method | Endpoint     | Description     |
+|--------|-------------|-----------------|
+| POST   | `/users`     | Create a user   |
+| GET    | `/users/:id` | Get user by ID  |
 
-Health-
+### Meetings
 
-GET /health – Server status
+| Method | Endpoint        | Description                        |
+|--------|-----------------|------------------------------------|
+| POST   | `/meetings`     | Create meeting (with conflict check)|
+| GET    | `/meetings`     | List meetings (supports filters)   |
+| GET    | `/meetings/:id` | Get meeting by ID                  |
+| PUT    | `/meetings/:id` | Update meeting (with conflict check)|
+| DELETE | `/meetings/:id` | Delete meeting                     |
 
-Validation Rules--
+### Health
 
-Email must be unique and valid
-startTime must be before endTime
-userId must exist
-Required fields cannot be empty
+| Method | Endpoint  | Description    |
+|--------|----------|----------------|
+| GET    | `/health` | Server status  |
 
-Setup Instructions:--
+## Validation Rules
 
-Install dependencies
+- Email must be unique and in valid format
+- `startTime` must be before `endTime`
+- `userId` must reference an existing user
+- Required fields cannot be empty
+
+## Setup
+
+**1. Install dependencies**
+
+```bash
 npm install
-Create .env
+```
+
+**2. Create `.env` file**
+
+```env
 PORT=3000
 DB_HOST=localhost
 DB_PORT=3306
@@ -102,29 +177,41 @@ DB_NAME=meeting_booking_db
 DB_USER=root
 DB_PASSWORD=your_password
 DB_DIALECT=mysql
+```
 
-Create database
+**3. Create the database**
 
+```sql
 CREATE DATABASE meeting_booking_db;
+```
 
-Run migrations
+**4. Run migrations**
+
+```bash
 npm run migrate
-Start server
+```
+
+**5. Start the server**
+
+```bash
 npm run dev
+```
 
-Assumptions:----
-One meeting belongs to one user
-All times stored in UTC
-No authentication (can be added)
-Hard deletes
-No recurring meetings
-Conflict checks apply per user only
+## Assumptions
 
-Future Improvements:------
-JWT authentication
-Rate limiting
-Swagger API docs
-Unit & integration tests
-Docker & CI/CD
-Soft deletes
-Recurring & multi-user meetings
+- One meeting belongs to one user
+- All times are stored in UTC
+- No authentication layer (can be added)
+- Hard deletes (no soft delete)
+- No recurring meetings
+- Conflict checks apply per user only
+
+## Future Improvements
+
+- JWT authentication
+- Rate limiting
+- Swagger API documentation
+- Unit & integration tests
+- Docker & CI/CD pipeline
+- Soft deletes
+- Recurring & multi-user meetings
